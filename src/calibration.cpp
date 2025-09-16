@@ -11,6 +11,8 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+
+#ifdef VELODYNE_DECODER_USE_YAML
 #include <yaml-cpp/yaml.h>
 
 namespace YAML {
@@ -111,6 +113,7 @@ template <> struct convert<velodyne_decoder::Calibration> {
 };
 
 } // namespace YAML
+#endif
 
 namespace velodyne_decoder {
 
@@ -162,6 +165,7 @@ bool Calibration::isAdvancedCalibration() const {
 }
 
 Calibration Calibration::read(const std::string &calibration_file) {
+#ifdef VELODYNE_DECODER_USE_YAML
   std::ifstream fin{calibration_file};
   if (!fin.is_open()) {
     throw std::runtime_error("Unable to open calibration file: " + calibration_file);
@@ -170,18 +174,41 @@ Calibration Calibration::read(const std::string &calibration_file) {
   buffer << fin.rdbuf();
   fin.close();
   return fromString(buffer.str());
+#else
+  // YAML disabled - use default calibration from CalibDB instead
+  (void)calibration_file; // Suppress unused parameter warning
+  throw std::runtime_error("File-based calibration not supported. Use default calibrations from CalibDB.");
+#endif
 }
 
 void Calibration::write(const std::string &calibration_file) const {
+#ifdef VELODYNE_DECODER_USE_YAML
   std::ofstream fout{calibration_file};
   fout << toString();
   fout.close();
+#else
+  // YAML disabled - file writing not supported
+  (void)calibration_file; // Suppress unused parameter warning
+  throw std::runtime_error("File-based calibration not supported. YAML support disabled.");
+#endif
 }
 
 Calibration Calibration::fromString(const std::string &calibration_content) {
+#ifdef VELODYNE_DECODER_USE_YAML
   return YAML::Load(calibration_content).as<Calibration>();
+#else
+  // YAML disabled - use default calibration from CalibDB instead
+  (void)calibration_content; // Suppress unused parameter warning
+  throw std::runtime_error("String-based calibration not supported. Use default calibrations from CalibDB.");
+#endif
 }
 
-std::string Calibration::toString() const { return YAML::Dump(YAML::Node(*this)); }
-
+std::string Calibration::toString() const { 
+#ifdef VELODYNE_DECODER_USE_YAML
+  return YAML::Dump(YAML::Node(*this));
+#else
+  // YAML disabled - return simple string representation
+  return "Calibration{num_lasers=" + std::to_string(num_lasers) + "}";
+#endif
+}
 } // namespace velodyne_decoder

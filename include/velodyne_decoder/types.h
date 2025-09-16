@@ -7,7 +7,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <gsl/span>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -26,7 +26,7 @@ struct TimePair {
 
   TimePair() = default;
   TimePair(Time host, Time device);
-  TimePair(Time host_stamp, gsl::span<const uint8_t, PACKET_SIZE> data);
+  TimePair(Time host_stamp, std::span<const uint8_t, PACKET_SIZE> data);
 };
 
 using RawPacketData = std::array<uint8_t, PACKET_SIZE>;
@@ -36,16 +36,16 @@ struct VelodynePacket {
   RawPacketData data;
 
   VelodynePacket() = default;
-  VelodynePacket(TimePair stamp, gsl::span<const uint8_t, PACKET_SIZE> data);
-  VelodynePacket(Time host_stamp, gsl::span<const uint8_t, PACKET_SIZE> data);
+  VelodynePacket(TimePair stamp, std::span<const uint8_t, PACKET_SIZE> data);
+  VelodynePacket(Time host_stamp, std::span<const uint8_t, PACKET_SIZE> data);
 };
 
 struct PacketView {
   TimePair stamp;
-  gsl::span<const uint8_t, PACKET_SIZE> data;
+  std::span<const uint8_t, PACKET_SIZE> data;
 
-  PacketView(TimePair stamp, gsl::span<const uint8_t, PACKET_SIZE> data);
-  PacketView(Time host_stamp, gsl::span<const uint8_t, PACKET_SIZE> data);
+  PacketView(TimePair stamp, std::span<const uint8_t, PACKET_SIZE> data);
+  PacketView(Time host_stamp, std::span<const uint8_t, PACKET_SIZE> data);
   PacketView(const VelodynePacket &packet);
 };
 

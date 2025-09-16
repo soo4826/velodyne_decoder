@@ -6,7 +6,7 @@
 #include "velodyne_decoder/config.h"
 #include "velodyne_decoder/types.h"
 
-#include <gsl/span>
+#include <span>
 #include <memory>
 #include <optional>
 #include <vector>

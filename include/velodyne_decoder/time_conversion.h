@@ -7,7 +7,7 @@
 #include "velodyne_decoder/types.h"
 
 #include <cstdint>
-#include <gsl/span>
+#include <span>
 
 namespace velodyne_decoder {
 
@@ -40,6 +40,6 @@ Time resolveHourAmbiguity(Time packet_time, Time reference_time);
  */
 Time getPacketTimestamp(uint32_t usec_since_toh, Time reference_time);
 
-Time getPacketTimestamp(gsl::span<const uint8_t, PACKET_SIZE> pkt_data, Time reference_time);
+Time getPacketTimestamp(std::span<const uint8_t, PACKET_SIZE> pkt_data, Time reference_time);
 
 } // namespace velodyne_decoder

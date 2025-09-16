@@ -13,7 +13,7 @@
 
 namespace velodyne_decoder {
 inline PacketView toPacketView(const velodyne_msgs::VelodynePacket &packet_msg) {
-  return {packet_msg.stamp.toSec(), gsl::span<const uint8_t, PACKET_SIZE>{packet_msg.data}};
+  return {packet_msg.stamp.toSec(), std::span<const uint8_t, PACKET_SIZE>{packet_msg.data}};
 }
 } // namespace velodyne_decoder
 

@@ -10,7 +10,7 @@
 #pragma once
 
 #include <cstdint>
-#include <gsl/span>
+#include <span>
 #include <string>
 #include <vector>
 
