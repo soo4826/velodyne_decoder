@@ -113,3 +113,5 @@ install(FILES "${CMAKE_CURRENT_BINARY_DIR}/velodyne_decoder_wrapper-config.cmake
 
 ## Test Package
 add_subdirectory(test_package)
+
+add_subdirectory(application)
