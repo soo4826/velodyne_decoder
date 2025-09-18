@@ -86,7 +86,7 @@ void pcd_writer_write_point_cloud(pcd_writer_t* writer, const velodyne_point_clo
 
 void pcd_writer_generate_filename(pcd_writer_t* writer, double timestamp, char* filename, size_t filename_size) {
     time_t time_t_val = (time_t)timestamp;
-    struct tm* tm_info = localtime(&time_t_val);
+    struct tm* tm_info = gmtime(&time_t_val);
     
     // Calculate milliseconds
     double ms = (timestamp - (double)time_t_val) * 1000.0;

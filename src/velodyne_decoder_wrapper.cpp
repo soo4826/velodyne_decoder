@@ -7,6 +7,7 @@
 #include "velodyne_decoder/scan_batcher.h"
 #include "velodyne_decoder/scan_decoder.h"
 #include "velodyne_decoder/stream_decoder.h"
+#include "velodyne_decoder/time_conversion.h"
 #include "velodyne_decoder/types.h"
 
 #include <cstring>
@@ -355,30 +356,6 @@ bool velodyne_stream_decoder_finish(velodyne_stream_decoder_t decoder,
     }
 }
 
-int velodyne_stream_decoder_get_model_id(velodyne_stream_decoder_t decoder) {
-    if (!decoder) return -1;
-    
-    try {
-        auto* cpp_decoder = static_cast<velodyne_decoder::StreamDecoder*>(decoder);
-        // StreamDecoder doesn't have direct model ID access, return -1
-        return -1;
-    } catch (...) {
-        return -1;
-    }
-}
-
-int velodyne_stream_decoder_get_return_mode(velodyne_stream_decoder_t decoder) {
-    if (!decoder) return -1;
-    
-    try {
-        auto* cpp_decoder = static_cast<velodyne_decoder::StreamDecoder*>(decoder);
-        // StreamDecoder doesn't have direct return mode access, return -1
-        return -1;
-    } catch (...) {
-        return -1;
-    }
-}
-
 // Scan batcher functions
 velodyne_scan_batcher_t velodyne_scan_batcher_create(const velodyne_config_t* config) {
     if (!config) return nullptr;
@@ -447,35 +424,34 @@ bool velodyne_scan_batcher_scan_complete(velodyne_scan_batcher_t batcher) {
     }
 }
 
-const velodyne_packet_t* velodyne_scan_batcher_get_packets(velodyne_scan_batcher_t batcher) {
-    if (!batcher) return nullptr;
+bool velodyne_scan_batcher_get_packets(velodyne_scan_batcher_t batcher, 
+                                           velodyne_packet_t* output_buffer, 
+                                           size_t buffer_size, 
+                                           size_t* actual_count) {
+    if (!batcher || !output_buffer || !actual_count) return false;
     
     try {
         auto* cpp_batcher = static_cast<velodyne_decoder::ScanBatcher<>*>(batcher);
         auto packets = cpp_batcher->scanPackets();
         
         if (!packets || packets->empty()) {
-            return nullptr;
+            *actual_count = 0;
+            return true;
         }
         
-        // Convert C++ packets to C packets
-        // Note: This is a simplified approach - in practice, you might want to store
-        // the converted packets in a member variable to ensure they stay valid
-        static std::vector<velodyne_packet_t> c_packets;
-        c_packets.clear();
-        c_packets.reserve(packets->size());
+        size_t copy_count = std::min(buffer_size, packets->size());
+        *actual_count = copy_count;
         
-        for (const auto& cpp_packet : *packets) {
-            velodyne_packet_t c_packet;
-            c_packet.stamp.host_time = cpp_packet.stamp.host;
-            c_packet.stamp.device_time = cpp_packet.stamp.device;
-            memcpy(c_packet.data, cpp_packet.data.data(), VELODYNE_PACKET_SIZE);
-            c_packets.push_back(c_packet);
+        for (size_t i = 0; i < copy_count; ++i) {
+            const auto& cpp_packet = (*packets)[i];
+            output_buffer[i].stamp.host_time = cpp_packet.stamp.host;
+            output_buffer[i].stamp.device_time = cpp_packet.stamp.device;
+            memcpy(output_buffer[i].data, cpp_packet.data.data(), VELODYNE_PACKET_SIZE);
         }
         
-        return c_packets.data();
+        return true;
     } catch (...) {
-        return nullptr;
+        return false;
     }
 }
 
@@ -566,4 +542,15 @@ const char* velodyne_return_mode_to_string(velodyne_return_mode_t return_mode) {
         case VELODYNE_RETURN_BOTH: return "Both";
         default: return "Unknown";
     }
+}
+
+// Time conversion function
+double velodyne_get_packet_timestamp(const uint8_t* packet_data, double reference_time) {
+    if (!packet_data) return 0.0;
+    
+    // Create span from packet data
+    std::span<const uint8_t, VELODYNE_PACKET_SIZE> data_span(packet_data, VELODYNE_PACKET_SIZE);
+    
+    // Use C++ time conversion function
+    return velodyne_decoder::getPacketTimestamp(data_span, reference_time);
 }

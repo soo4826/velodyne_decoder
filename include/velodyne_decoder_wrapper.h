@@ -123,8 +123,6 @@ bool velodyne_stream_decoder_decode(velodyne_stream_decoder_t decoder,
 bool velodyne_stream_decoder_finish(velodyne_stream_decoder_t decoder,
                                    velodyne_point_cloud_t* cloud,
                                    velodyne_time_pair_t* scan_time);
-int velodyne_stream_decoder_get_model_id(velodyne_stream_decoder_t decoder);
-int velodyne_stream_decoder_get_return_mode(velodyne_stream_decoder_t decoder);
 
 // Scan batcher functions
 velodyne_scan_batcher_t velodyne_scan_batcher_create(const velodyne_config_t* config);
@@ -133,7 +131,10 @@ bool velodyne_scan_batcher_push(velodyne_scan_batcher_t batcher, const velodyne_
 bool velodyne_scan_batcher_empty(velodyne_scan_batcher_t batcher);
 size_t velodyne_scan_batcher_size(velodyne_scan_batcher_t batcher);
 bool velodyne_scan_batcher_scan_complete(velodyne_scan_batcher_t batcher);
-const velodyne_packet_t* velodyne_scan_batcher_get_packets(velodyne_scan_batcher_t batcher);
+bool velodyne_scan_batcher_get_packets(velodyne_scan_batcher_t batcher, 
+                                           velodyne_packet_t* output_buffer, 
+                                           size_t buffer_size, 
+                                           size_t* actual_count);
 void velodyne_scan_batcher_reset(velodyne_scan_batcher_t batcher);
     
 // Point cloud functions
@@ -142,6 +143,9 @@ void velodyne_point_cloud_destroy(velodyne_point_cloud_t* cloud);
 void velodyne_point_cloud_clear(velodyne_point_cloud_t* cloud);
 size_t velodyne_point_cloud_size(const velodyne_point_cloud_t* cloud);
 const velodyne_point_t* velodyne_point_cloud_get_point(const velodyne_point_cloud_t* cloud, size_t index);
+
+// Time conversion functions
+double velodyne_get_packet_timestamp(const uint8_t* packet_data, double reference_time);
 
 // Utility functions
 bool velodyne_config_create_default(velodyne_model_id_t model_id, velodyne_config_t* config);

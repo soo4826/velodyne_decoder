@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <pcap.h>
 
 #include "velodyne_decoder_wrapper.h"
@@ -33,7 +34,7 @@ int process_pcap_file(const char* filename) {
     int velodyne_packets = 0;
     
     // Create PCD writer
-    pcd_writer_t* pcd_writer = pcd_writer_create("./pcd_output");
+    pcd_writer_t* pcd_writer = pcd_writer_create("./pcd_c");
     if (!pcd_writer) {
         fprintf(stderr, "Failed to create PCD writer\n");
         return 1;
@@ -93,6 +94,9 @@ int process_pcap_file(const char* filename) {
     printf("Point cloud created with capacity: %zu points\n", cloud->capacity);
     printf("\nProcessing packets (stream decoder like Python)...\n");
     
+    // Process multiple frames and measure each frame's processing time
+    double frame_times[1000]; // Store up to 1000 frame times
+    int frame_count = 0;
     int scan_count = 0;
     
     // Process packets with stream decoder (like Python)
@@ -112,21 +116,35 @@ int process_pcap_file(const char* filename) {
                     
                     // Set timestamp
                     packet.stamp.host_time = header.ts.tv_sec + header.ts.tv_usec / 1000000.0;
-                    packet.stamp.device_time = packet.stamp.host_time;
                     
-                    // Copy packet data
+                    // Copy packet data first
                     memcpy(packet.data, packet_data + 42, VELODYNE_PACKET_SIZE);
+                    
+                    // Calculate device time from packet data (like Python)
+                    packet.stamp.device_time = velodyne_get_packet_timestamp(packet.data, packet.stamp.host_time);
+                    
+                    // Start timing for this packet
+                    clock_t packet_start_time = clock();
                     
                     // Decode packet with stream decoder (like Python)
                     velodyne_time_pair_t scan_time;
                     if (velodyne_stream_decoder_decode(stream_decoder, &packet, cloud, &scan_time)) {
+                        // End timing for this packet
+                        clock_t packet_end_time = clock();
+                        double packet_duration = ((double)(packet_end_time - packet_start_time)) / CLOCKS_PER_SEC * 1000000.0; // Convert to microseconds
+                        
                         // Scan is complete!
                         scan_count++;
                         size_t num_points = velodyne_point_cloud_size(cloud);
-                        printf("Scan %d: Decoded %zu points\n", scan_count, num_points);
+                        printf("Scan %d: Decoded %zu points (%.2f μs)\n", scan_count, num_points, packet_duration);
+                        
+                        // Store timing for statistics
+                        if (frame_count < 1000) {
+                            frame_times[frame_count++] = packet_duration;
+                        }
                         
                         // Write PCD file for this complete scan
-                        pcd_writer_write_point_cloud(pcd_writer, cloud, scan_time.device_time);
+                        pcd_writer_write_point_cloud(pcd_writer, cloud, scan_time.host_time);
                         
                         // Print first few points
                         size_t points_to_show = (num_points > 5) ? 5 : num_points;
@@ -146,15 +164,18 @@ int process_pcap_file(const char* filename) {
                         
                         // Clear cloud for next scan
                         velodyne_point_cloud_clear(cloud);
+
+                        // For timestampDebugging
+                        // printf("%f %f\n", packet.stamp.host_time, packet.stamp.device_time);
                     }
+                    
+                    // Process only first 10 scans for demo
+                    // if (scan_count >= 10) {
+                    //     break;
+                    // }
                 }
             }
         }
-        
-        // // Process only first 10 scans for demo
-        // if (scan_count >= 10) {
-        //     break;
-        // }
     }
     
     // Finish decoding any remaining packets (like Python)
@@ -165,7 +186,7 @@ int process_pcap_file(const char* filename) {
         printf("Final scan %d: Decoded %zu points\n", scan_count, num_points);
         
         // Write PCD file for final scan
-        pcd_writer_write_point_cloud(pcd_writer, cloud, scan_time.device_time);
+        pcd_writer_write_point_cloud(pcd_writer, cloud, scan_time.host_time);
         
         // Print first few points
         size_t points_to_show = (num_points > 5) ? 5 : num_points;
@@ -183,41 +204,30 @@ int process_pcap_file(const char* filename) {
         }
         printf("\n");
     }
+
+    // Calculate statistics
+    double avg_decode_time = 0.0;
+    double min_decode_time = frame_times[0];
+    double max_decode_time = frame_times[0];
     
-    // Finish decoding any remaining packets (like Python's decoder.finish())
-    velodyne_time_pair_t final_scan_time;
-    if (velodyne_stream_decoder_finish(stream_decoder, cloud, &final_scan_time)) {
-        size_t num_points = velodyne_point_cloud_size(cloud);
-        if (num_points > 0) {
-            scan_count++;
-            printf("Final scan %d: Decoded %zu points\n", scan_count, num_points);
-            
-            // Write PCD file for final scan
-            pcd_writer_write_point_cloud(pcd_writer, cloud, final_scan_time.host_time);
-            
-            // Print first few points
-            size_t points_to_show = (num_points > 5) ? 5 : num_points;
-            for (size_t i = 0; i < points_to_show; ++i) {
-                const velodyne_point_t* point = velodyne_point_cloud_get_point(cloud, i);
-                if (point) {
-                    printf("  ");
-                    print_point(point);
-                }
-            }
-            if (num_points > 5) {
-                printf("  ... and %zu more points\n", num_points - 5);
-            }
-            printf("\n");
-        }
+    for (int i = 0; i < frame_count; ++i) {
+        avg_decode_time += frame_times[i];
+        if (frame_times[i] < min_decode_time) min_decode_time = frame_times[i];
+        if (frame_times[i] > max_decode_time) max_decode_time = frame_times[i];
+    }
+    if (frame_count > 0) {
+        avg_decode_time /= frame_count;
     }
     
     printf("Processed %d total packets, %d Velodyne packets, %d complete scans\n", packet_count, velodyne_packets, scan_count);
+    printf("Frame processing time: avg=%.2f μs, min=%.2f μs, max=%.2f μs\n", avg_decode_time, min_decode_time, max_decode_time);
     
-    // Get decoder information
-    int model_id = velodyne_stream_decoder_get_model_id(stream_decoder);
-    int return_mode = velodyne_stream_decoder_get_return_mode(stream_decoder);
+    // Get decoder information (scan decoder)
+    velodyne_decoder_t decoder = velodyne_decoder_create(&config);
+    int model_id = velodyne_scan_decoder_get_model_id(decoder);
+    int return_mode = velodyne_scan_decoder_get_return_mode(decoder);
     
-    printf("\nStream Decoder Information:\n");
+    printf("Decoder Information:\n");
     printf("Detected Model ID: %d\n", model_id);
     printf("Detected Return Mode: %d\n", return_mode);
     
@@ -235,7 +245,7 @@ int process_pcap_file(const char* filename) {
     pcd_writer_destroy(pcd_writer);
     
     printf("\nExample completed successfully\n");
-    printf("PCD files saved to: ./pcd_output/\n");
+    printf("PCD files saved to: ./pcd_c/\n");
     return 0;
 }
 

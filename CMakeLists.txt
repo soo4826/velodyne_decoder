@@ -2,6 +2,8 @@ cmake_minimum_required(VERSION 3.15)
 # include(cmake/third_party.cmake)
 project(velodyne_decoder_wrapper VERSION 3.0.0 LANGUAGES C CXX)
 
+# include(${CMAKE_TOOLCHAIN_FILE}) 
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -O3")
 ## Build flags
 
 if(NOT DEFINED CMAKE_CXX_STANDARD)

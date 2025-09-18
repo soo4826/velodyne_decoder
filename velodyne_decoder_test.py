@@ -1,5 +1,6 @@
 import velodyne_decoder as vd
 import os
+import time
 
 def generate_pcd_filename(timestamp, file_counter):
     """
@@ -9,7 +10,7 @@ def generate_pcd_filename(timestamp, file_counter):
     import time
     t = int(timestamp)
     ms = int((timestamp - t) * 1000.0)
-    tm_info = time.localtime(t)
+    tm_info = time.gmtime(t)
     return "velodyne_{:04d}{:02d}{:02d}_{:02d}{:02d}{:02d}_{:03d}_{:06d}.pcd".format(
         tm_info.tm_year, tm_info.tm_mon, tm_info.tm_mday,
         tm_info.tm_hour, tm_info.tm_min, tm_info.tm_sec,
@@ -37,6 +38,7 @@ DATA ascii
             f.write(f"{point[0]:.6f} {point[1]:.6f} {point[2]:.6f} {point[3]:.1f} {point[4]:.6f} {int(point[5])} {int(point[6])} {int(point[7])}\n")
 
 
+# For Debugging (timestamp issue)
 pcap_file = 'pcap/2025-09-09-11-09-26_Velodyne-VLP-32C-Data.pcap'
 cloud_arrays = []
 cloud_stamps = []
@@ -45,7 +47,10 @@ for stamp, points in vd.read_pcap(pcap_file):
     cloud_stamps.append(stamp)
 
 # Save each scan as pcd
-os.makedirs('test_pcd', exist_ok=True)
+os.makedirs('build/pcd_py', exist_ok=True)
 for i, cloud in enumerate(cloud_arrays):
+    if i == 1:
+        break
+    print(cloud_stamps[i].host, cloud_stamps[i].device)
     time_str = generate_pcd_filename(cloud_stamps[i].host, i)
-    save_pcd(cloud, f'test_pcd/{time_str}')
+    save_pcd(cloud, f'build/pcd_py/{time_str}')
